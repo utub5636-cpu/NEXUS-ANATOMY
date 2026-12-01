@@ -23,6 +23,9 @@ jobs:
           gradle-version: '8.9'
       - run: bash prepare_assets.sh
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+          cmdline-tools-version: '14742923'
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - run: gradle --no-daemon assembleDebug
       - run: |
