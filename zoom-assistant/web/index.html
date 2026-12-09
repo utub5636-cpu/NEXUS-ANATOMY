@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Помощник на уроке</title>
+<meta name="claude:search" content="Помощник для онлайн-урока: слушает речь учителя через микрофон, показывает расшифровку, сразу отвечает на вопросы учителя и ведёт конспект. Оформлен как школьная тетрадь в клетку. Похоже на диктофон с конспектом и ИИ-подсказчиком.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: спокойный школьный помощник, коротко и по делу
+   IDEA: тетрадь в клетку с красным полем, куда ручкой пишутся ответы
+   PICTURE: живая карточка ответа крупным почерком + большая кнопка микрофона
+   COLOUR and TYPE: бумага, синяя паста, красное поле; Caveat для заголовков, PT Sans для текста
+   LAYOUT: шапка с кнопкой, ответы, затем расшифровка и конспект, внизу поле вопроса */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf6,#13161d);--grid:light-dark(#dfe7f1,#1e2430);--ink:light-dark(#1b2233,#e3e8f4);
+--pen:light-dark(#1f3fa0,#9db4ff);--red:light-dark(#d3402f,#ff7a68);--card:light-dark(#ffffff,#1a1f29);
+--mute:light-dark(#5d6679,#9aa3b5);--line:light-dark(#d8dde6,#2b3240)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--ink);font:16px/1.55 "PT Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:84px;
+background:var(--bg) linear-gradient(var(--grid) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/22px 22px;background-color:var(--bg)}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,14px);border-left:2px solid var(--red)}
+h1,h2{font-family:Caveat,cursive;color:var(--pen);line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,6vw,52px)}h2{font-size:30px;margin-bottom:8px}
+.lead{color:var(--mute);margin:6px 0 18px;max-width:60ch}
+.top{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
+.mic{width:96px;height:96px;border-radius:50%;border:0;background:var(--red);color:#fff;cursor:pointer;display:grid;place-items:center;box-shadow:0 6px 0 light-dark(#a8301f,#8a2f22);flex:none}
+.mic:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--pen);outline-offset:3px}
+.mic.on{background:var(--pen);box-shadow:0 6px 0 light-dark(#122a73,#5a72c4);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{transform:scale(1.05)}}@media(prefers-reduced-motion:reduce){.mic.on{animation:none}}
+.mic svg{width:40px;height:40px}
+.state{flex:1 1 260px}.state b{display:block;font-size:20px}.state span{color:var(--mute)}
+.subj{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input,textarea{font:16px "PT Sans",sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+button.b{font:700 15px "PT Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--pen);background:var(--card);color:var(--pen);cursor:pointer}
+button.b.fill{background:var(--pen);color:var(--bg)}button.b:disabled{opacity:.5;cursor:default}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:22px}
+.ans{border-left:4px solid var(--red);padding:6px 0 10px 14px;margin:0 0 14px}
+.ans .q{color:var(--mute);font-size:14px}.ans .a{font-family:Caveat,cursive;font-size:32px;line-height:1.15;color:var(--pen)}
+.ans .w{font-size:15px}.ans.me .a{font-family:"PT Sans";font-size:17px;color:var(--ink);white-space:pre-wrap}
+.empty{color:var(--mute)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:0 22px}
+.tr{max-height:420px;overflow:auto;font-size:15px}.tr p{margin:0 0 6px}.tr time{color:var(--mute);font-size:13px;margin-right:6px}
+.partial{color:var(--mute);font-style:italic}
+.notes{max-height:620px;overflow:auto}.notes h3{font-size:19px;margin:14px 0 4px;color:var(--pen)}.notes h4{margin:10px 0 2px}
+.notes ul{margin:4px 0;padding-left:20px}.notes p{margin:4px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.manual{display:flex;gap:8px;margin-top:10px}.manual textarea{flex:1;min-height:44px;height:44px;resize:vertical}
+.ask{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px max(4vw,14px);display:flex;gap:8px;z-index:5}
+.ask input{flex:1}
+details{margin-top:22px;color:var(--mute)}details summary{cursor:pointer;color:var(--ink);font-weight:700;min-height:44px;display:flex;align-items:center}
+.warn{color:var(--red)}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}.ans .a{font-size:28px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Помощник на уроке</h1>
+  <p class="lead">Слушает урок через микрофон, сразу отвечает на вопросы учителя и ведёт конспект. Ключ API не нужен.</p>
+
+  <div class="top">
+    <button class="mic" id="mic" aria-label="Начать слушать">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </button>
+    <div class="state"><b id="stTitle">Нажмите на микрофон, когда начнётся урок</b><span id="stText">Положите телефон рядом с колонками компьютера, на котором идёт Zoom.</span></div>
+    <div class="subj">
+      <input id="subj" placeholder="Предмет, например «Биология 8 класс»" aria-label="Предмет" style="width:260px">
+      <button class="b" id="force">Ответь на последний вопрос</button>
+    </div>
+  </div>
+
+  <section class="panel">
+    <h2>Ответы на вопросы</h2>
+    <div id="answers"><p class="empty">Когда учитель задаст вопрос, здесь появится готовый ответ.</p></div>
+  </section>
+
+  <div class="cols">
+    <section class="panel">
+      <div class="row"><h2>Расшифровка</h2></div>
+      <div class="tr" id="tr"><p class="empty">Пока тихо.</p></div>
+      <div class="manual">
+        <textarea id="manual" placeholder="Можно вставить или надиктовать текст вручную"></textarea>
+        <button class="b" id="addManual">Добавить</button>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="row"><h2>Конспект</h2>
+        <span><button class="b" id="upd">Обновить</button> <button class="b" id="copy">Копировать</button></span></div>
+      <div class="notes" id="notes"><p class="empty">Конспект начнёт появляться через минуту после начала урока.</p></div>
+    </section>
+  </div>
+
+  <details>
+    <summary>Как пользоваться и что делать, если не работает</summary>
+    <ul>
+      <li>Лучше всего: Zoom на компьютере со звуком через колонки, эта страница на телефоне рядом. Нажмите микрофон и разрешите доступ.</li>
+      <li>Голос распознаётся в Chrome (Android, компьютер) и в приложении Claude для компьютера. Если кнопка микрофона серая (например, на iPhone), нажмите в поле «Можно вставить…» и используйте микрофон на клавиатуре телефона, затем «Добавить».</li>
+      <li>Если Zoom открыт на этом же телефоне, микрофон занят Zoom'ом: используйте второе устройство.</li>
+      <li>Если вы переключились в другое приложение, запись останавливается. Вернитесь и нажмите микрофон ещё раз.</li>
+      <li>Всё хранится только в этом браузере. Конспект можно скопировать кнопкой «Копировать».</li>
+      <li>Запись урока лучше согласовать с учителем. На контрольных это будет списыванием.</li>
+    </ul>
+    <p><button class="b" id="reset">Начать новый урок (стереть всё)</button></p>
+  </details>
+</div>
+
+<form class="ask" id="askForm">
+  <input id="askIn" placeholder="Спросить ИИ про урок: «объясни проще», «что такое…»" aria-label="Вопрос">
+  <button class="b fill" type="submit">Спросить</button>
+</form>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='pomoshnik-v1';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hm=()=>new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+let S={lines:[],notes:'',answers:[],qaPos:0,notesPos:0,lastQ:'',subj:''};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let dict=null,ai=null,listening=false,partial='',busyQA=false,busyNotes=false,pauseUntil=0,lastFinal=0,lastNotes=Date.now();
+$('subj').value=S.subj||'';
+$('subj').addEventListener('input',e=>{S.subj=e.target.value;save()});
+
+function status(title,text){$('stTitle').textContent=title;$('stText').textContent=text||''}
+const subj=()=>S.subj.trim()?` (предмет: ${S.subj.trim()})`:'';
+const textFrom=(a,b)=>S.lines.slice(a,b).map(l=>l.x).join(' ');
+
+function renderTr(){
+  const box=$('tr'),stick=box.scrollTop+box.clientHeight>=box.scrollHeight-30;
+  const html=S.lines.slice(-80).map(l=>`<p><time>${esc(l.t)}</time>${esc(l.x)}</p>`).join('')+(partial?`<p class="partial">${esc(partial)}</p>`:'');
+  box.innerHTML=html||'<p class="empty">Пока тихо.</p>';
+  if(stick)box.scrollTop=box.scrollHeight;
+}
+function renderAns(){
+  $('answers').innerHTML=S.answers.length?S.answers.slice().reverse().slice(0,30).map(a=>
+    `<div class="ans${a.me?' me':''}"><div class="q">${esc(a.t)} · ${a.me?'Вы: ':''}${esc(a.q)}</div><div class="a">${esc(a.a)}</div>${a.w?`<div class="w">${esc(a.w)}</div>`:''}</div>`).join('')
+    :'<p class="empty">Когда учитель задаст вопрос, здесь появится готовый ответ.</p>';
+}
+function md(s){
+  const out=[];let list=false;
+  for(let line of esc(s).split('\n')){
+    line=line.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+    const li=line.match(/^\s*[-*•]\s+(.*)/);
+    if(li){if(!list){out.push('<ul>');list=true}out.push(`<li>${li[1]}</li>`);continue}
+    if(list){out.push('</ul>');list=false}
+    let m;
+    if(m=line.match(/^#{1,2}\s+(.*)/))out.push(`<h3>${m[1]}</h3>`);
+    else if(m=line.match(/^#{3,}\s+(.*)/))out.push(`<h4>${m[1]}</h4>`);
+    else if(line.trim())out.push(`<p>${line}</p>`);
+  }
+  if(list)out.push('</ul>');
+  return out.join('');
+}
+function renderNotes(text){$('notes').innerHTML=(text??S.notes)?md(text??S.notes):'<p class="empty">Конспект начнёт появляться через минуту после начала урока.</p>'}
+
+function addLine(x){
+  x=String(x||'').trim();if(!x)return;
+  S.lines.push({t:hm(),x});lastFinal=Date.now();save();renderTr();
+}
+
+async function ask(prompt,opts){
+  if(!ai)throw {code:'no_ai'};
+  return ai(prompt,opts);
+}
+function aiError(e){
+  const c=e&&(e.code||e.message)||String(e);
+  if(c==='rate_limited'){pauseUntil=Date.now()+30000;status('ИИ просит подождать','Слишком много запросов, продолжу через полминуты.');}
+  else if(c==='not_granted'){status('ИИ не разрешён','Разрешите странице обращаться к Claude, затем перезагрузите её.');ai=null;}
+  else if(c==='no_ai'){status('ИИ недоступен здесь','Откройте страницу на claude.ai или в приложении Claude.');}
+  else status('Ошибка ИИ',String(e&&e.message||c));
+}
+const parseJSON=t=>{const m=String(t).match(/\{[\s\S]*\}/);try{return m?JSON.parse(m[0]):null}catch(e){return null}};
+
+async function checkQuestion(force){
+  if(busyQA||!ai||Date.now()<pauseUntil)return;
+  const end=S.lines.length;
+  if(!force&&end<=S.qaPos)return;
+  busyQA=true;
+  const before=textFrom(Math.max(0,S.qaPos-8),S.qaPos), fresh=force?textFrom(Math.max(0,end-10),end):textFrom(S.qaPos,end);
+  const prompt=force
+    ?`Ты помогаешь ученику на онлайн-уроке${subj()}. Ниже автоматическая расшифровка речи учителя (с ошибками).\nНайди ПОСЛЕДНИЙ вопрос или задание учителя и ответь.\n\nРАСШИФРОВКА:\n${fresh}\n\nВерни только JSON: {"q":"вопрос учителя кратко","a":"готовый ответ, 1-3 предложения, можно сказать вслух","why":"пояснение, 1-2 предложения"}`
+    :`Ты незаметно помогаешь ученику на онлайн-уроке${subj()}. Расшифровка речи учителя автоматическая, с ошибками и без знаков препинания.\n\nРАНЕЕ НА УРОКЕ:\n${before||'(начало урока)'}\n\nНОВЫЙ ФРАГМЕНТ:\n${fresh}\n\n${S.lastQ?`Уже отвечено на вопрос «${S.lastQ}», не повторяй его.\n`:''}Если в НОВОМ фрагменте учитель задал вопрос по теме урока или дал задание, верни только JSON: {"q":"вопрос учителя кратко","a":"готовый ответ, 1-3 предложения, можно сказать вслух","why":"пояснение, 1-2 предложения"}.\nЕсли вопроса по теме нет (или он организационный: «все слышат?», «видно экран?»), верни только {"q":null}.`;
+  try{
+    const r=await ask(prompt,{modelTier:'quick',cache:false});
+    const j=parseJSON(r.text);
+    if(!force)S.qaPos=end;
+    if(j&&j.q&&j.a){S.lastQ=j.q;S.answers.push({t:hm(),q:j.q,a:j.a,w:j.why||''});renderAns();flash();}
+    else if(force)status('Вопрос не найден','В последних фразах нет вопроса учителя.');
+    save();
+  }catch(e){aiError(e)}
+  busyQA=false;
+}
+function flash(){const t=document.title;document.title='❗ Новый ответ';setTimeout(()=>document.title=t,4000);if(navigator.vibrate)try{navigator.vibrate(120)}catch(e){}}
+
+async function updateNotes(){
+  if(busyNotes||!ai||Date.now()<pauseUntil)return;
+  const end=S.lines.length;if(end<=S.notesPos)return;
+  busyNotes=true;lastNotes=Date.now();
+  const prompt=`Ты ведёшь конспект онлайн-урока${subj()}. Тебе дают текущий конспект и новый кусок автоматической расшифровки речи учителя.\nВерни ПОЛНЫЙ обновлённый конспект в Markdown: «# Тема», разделы «## …», тезисы списками «- …», термины и определения **жирным**, формулы, даты, примеры; если прозвучало домашнее задание, то раздел «## Домашнее задание». Кратко, без воды, ничего не выдумывай, исправляй ошибки распознавания. Верни только конспект.\n\nТЕКУЩИЙ КОНСПЕКТ:\n${S.notes||'(пока пусто)'}\n\nНОВЫЙ КУСОК РАСШИФРОВКИ:\n${textFrom(S.notesPos,end)}`;
+  try{
+    const r=await ask(prompt,{cache:false,onText:({text})=>{if(text&&text.length>40)renderNotes(text)}});
+    if(r.text&&r.text.trim()){S.notes=r.text.trim();S.notesPos=end;save()}
+    renderNotes();
+  }catch(e){aiError(e);renderNotes()}
+  busyNotes=false;
+}
+
+setInterval(()=>{
+  const fresh=textFrom(S.qaPos,S.lines.length);
+  if(fresh&&(fresh.length>=160||Date.now()-lastFinal>3500))checkQuestion(false);
+  const newNotes=textFrom(S.notesPos,S.lines.length).length;
+  if(newNotes&&(Date.now()-lastNotes>75000||newNotes>2500))updateNotes();
+},2000);
+
+function setMic(on){
+  listening=on;$('mic').classList.toggle('on',on);
+  $('mic').setAttribute('aria-label',on?'Остановить':'Начать слушать');
+}
+$('mic').addEventListener('click',()=>{
+  if(!dict){status('Голос здесь не работает','Откройте страницу в Chrome или вставляйте текст в поле под расшифровкой.');return}
+  if(listening){dict.stop().catch(()=>{});return}
+  dict.start().catch(e=>{
+    const c=e&&(e.code||e.message)||String(e);
+    status(c==='not_granted'?'Нет доступа к микрофону':'Не удалось включить микрофон',c==='not_granted'?'Разрешите микрофон в настройках браузера или вставляйте текст вручную.':'Нажмите на микрофон ещё раз.');
+  });
+});
+$('force').addEventListener('click',()=>{if(!S.lines.length){status('Пока нечего разбирать','Расшифровка пустая.');return}status('Ищу последний вопрос…','');checkQuestion(true)});
+$('upd').addEventListener('click',()=>{lastNotes=0;updateNotes()});
+$('addManual').addEventListener('click',()=>{addLine($('manual').value);$('manual').value=''});
+$('copy').addEventListener('click',()=>{
+  navigator.clipboard.writeText(S.notes||'').then(()=>{$('copy').textContent='Скопировано';setTimeout(()=>$('copy').textContent='Копировать',1500)}).catch(()=>status('Не удалось скопировать','Выделите конспект и скопируйте вручную.'));
+});
+let resetArmed=false;
+$('reset').addEventListener('click',e=>{
+  if(!resetArmed){resetArmed=true;e.target.textContent='Точно стереть? Нажмите ещё раз';setTimeout(()=>{resetArmed=false;e.target.textContent='Начать новый урок (стереть всё)'},4000);return}
+  const subjKeep=S.subj;S={lines:[],notes:'',answers:[],qaPos:0,notesPos:0,lastQ:'',subj:subjKeep};save();
+  resetArmed=false;e.target.textContent='Начать новый урок (стереть всё)';renderTr();renderAns();renderNotes();status('Новый урок','Нажмите на микрофон, когда начнётся урок.');
+});
+$('askForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const q=$('askIn').value.trim();if(!q)return;$('askIn').value='';
+  const item={t:hm(),q,a:'Думаю…',w:'',me:true};S.answers.push(item);renderAns();
+  try{
+    const r=await ask(`Ты помогаешь ученику на онлайн-уроке${subj()}. Ниже расшифровка урока (может быть с ошибками) и вопрос ученика. Отвечай кратко, понятно, по-русски. Используй материал урока, а если его не хватает, то свои знания.\n\nРАСШИФРОВКА:\n${textFrom(0,S.lines.length).slice(-15000)||'(пусто)'}\n\nВОПРОС УЧЕНИКА: ${q}`,
+      {cache:false,onText:({text})=>{if(text){item.a=text;renderAns()}}});
+    item.a=(r.text||'').trim()||'Нет ответа.';
+  }catch(err){item.a='Не получилось спросить ИИ.';aiError(err)}
+  save();renderAns();
+});
+
+renderTr();renderAns();renderNotes();
+if(!(window.claude&&window.claude.use)){status('Откройте страницу в Claude','ИИ и микрофон работают, когда страница открыта на claude.ai или в приложении Claude.');}
+else{
+  claude.use('sample').then(s=>{ai=s;if(!s)status('ИИ недоступен в этом окне','Откройте страницу на claude.ai или в приложении Claude.')});
+  claude.use('dictation').then(d=>{
+    dict=d;
+    if(!d){$('mic').style.opacity=.45;status('Голос здесь не работает','Откройте страницу в Chrome или используйте микрофон на клавиатуре в поле под расшифровкой.');return}
+    d.onPartial(({text})=>{partial=text||'';renderTr()});
+    d.onFinal(({text})=>{partial='';addLine(text)});
+    d.onState(({state,reason})=>{
+      if(state==='listening'){setMic(true);status('Слушаю урок','Ответы на вопросы появятся сами, конспект обновляется каждую минуту.')}
+      else if(state==='idle'){setMic(false);partial='';renderTr();
+        status(reason==='stopped'||reason==='viewer_stopped'?'Остановлено':'Запись прервалась','Нажмите на микрофон, чтобы продолжить.')}
+    });
+  });
+}
+}
+</script>
+</body>
+</html>
