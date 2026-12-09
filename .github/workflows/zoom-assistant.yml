@@ -1,0 +1,73 @@
+name: Pomoshnik app (Windows + Mac)
+on:
+  push:
+    paths:
+      - 'zoom-assistant/**'
+      - '.github/workflows/zoom-assistant.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: zoom-assistant
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt pyinstaller
+      - run: pyinstaller --noconfirm pomoshnik.spec
+
+      - name: Self-test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\Pomoshnik.exe -ArgumentList '--selftest', "$PWD\selftest.txt" -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw 'selftest timeout' }
+          Get-Content selftest.txt
+          if (-not (Select-String -Path selftest.txt -Pattern '^OK$' -Quiet)) { throw 'selftest failed' }
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item dist\Pomoshnik.exe out\Pomoshnik-Windows.exe
+
+      - name: Self-test (Mac)
+        if: runner.os == 'macOS'
+        run: |
+          ./dist/Pomoshnik.app/Contents/MacOS/Pomoshnik --selftest "$PWD/selftest.txt" &
+          pid=$!
+          for i in $(seq 180); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+          kill $pid 2>/dev/null || true
+          cat selftest.txt
+          grep -qx OK selftest.txt
+          mkdir -p out
+          ditto -c -k --keepParent dist/Pomoshnik.app out/Pomoshnik-Mac.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pomoshnik-${{ runner.os }}
+          path: zoom-assistant/out/*
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete pomoshnik --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          gh release create pomoshnik out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Помощник на уроке" \
+            --notes "Windows: скачайте Pomoshnik-Windows.exe и запустите. Mac: скачайте Pomoshnik-Mac.zip, распакуйте и откройте Pomoshnik. Инструкция: zoom-assistant/README.md"

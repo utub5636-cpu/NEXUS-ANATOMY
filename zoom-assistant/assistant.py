@@ -14,6 +14,7 @@ import io
 import json
 import os
 import queue
+import subprocess
 import sys
 import threading
 import wave
@@ -27,7 +28,12 @@ from openai import OpenAI
 
 warnings.filterwarnings("ignore", message=".*discontinuity.*")
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+if getattr(sys, "frozen", False):
+    # собранное приложение (.exe / .app): храним всё в «Документах»
+    HERE = os.path.join(os.path.expanduser("~"), "Documents", "Pomoshnik na uroke")
+else:
+    HERE = os.path.dirname(os.path.abspath(__file__))
+os.makedirs(HERE, exist_ok=True)
 CONFIG_PATH = os.path.join(HERE, "config.json")
 OUT_DIR = os.path.join(HERE, "konspekty")
 
@@ -236,6 +242,7 @@ class App:
         entry.pack(side="left", fill="x", expand=True, padx=6)
         entry.bind("<Return>", lambda e: self.ask())
         ttk.Button(bottom, text="Спросить ИИ", command=self.ask).pack(side="left")
+        ttk.Button(bottom, text="📂 Папка", command=self.open_folder).pack(side="left", padx=(6, 0))
 
         main = ttk.PanedWindow(r, orient="horizontal")
         main.pack(side="top", fill="both", expand=True, padx=6, pady=4)
@@ -532,6 +539,18 @@ class App:
 
     # ---------- ИИ и файлы
 
+    def open_folder(self):
+        os.makedirs(OUT_DIR, exist_ok=True)
+        try:
+            if sys.platform == "win32":
+                os.startfile(OUT_DIR)
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", OUT_DIR])
+            else:
+                subprocess.Popen(["xdg-open", OUT_DIR])
+        except Exception as e:
+            messagebox.showinfo("Папка", f"Конспекты лежат здесь:\n{OUT_DIR}\n\n({e})")
+
     def chat(self, system, user):
         subject = self.cfg.get("subject", "").strip()
         system = system.format(subject=f" (предмет: {subject})" if subject else "")
@@ -553,7 +572,27 @@ class App:
             pass
 
 
+def selftest(path):
+    """Проверка сборки: всё ли загрузилось (используется при сборке на GitHub)."""
+    lines = []
+    try:
+        lines.append(f"devices={list_devices()}")
+        OpenAI(api_key="test")
+        root = tk.Tk()
+        App(root)
+        root.update()
+        root.destroy()
+        lines.append("OK")
+    except Exception as e:
+        lines.append(f"FAIL {type(e).__name__}: {e}")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+
+
 def main():
+    if len(sys.argv) > 2 and sys.argv[1] == "--selftest":
+        selftest(sys.argv[2])
+        return
     if "--devices" in sys.argv:
         print("Устройства, с которых можно записывать:")
         for name in list_devices():

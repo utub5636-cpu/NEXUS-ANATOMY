@@ -1,0 +1,6 @@
+.venv/
+build/
+dist/
+config.json
+konspekty/
+__pycache__/
